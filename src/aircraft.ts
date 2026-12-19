@@ -14,6 +14,13 @@ export interface Aircraft {
   seenPositionSeconds?: number;
 }
 
+export interface RelativePosition {
+  distanceNmi: number;
+  bearingDegrees: number;
+}
+
+export const MAX_POSITION_ESTIMATE_AGE_SECONDS = 60;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -65,7 +72,58 @@ export function bearingCardinal(degrees: number): string {
 }
 
 export function formatDistance(distanceNmi?: number): string {
-  return distanceNmi === undefined ? '—' : `${distanceNmi.toFixed(1)} NM`;
+  if (distanceNmi === undefined) return '—';
+  const miles = distanceNmi * 1.150779448;
+  const displayedMiles = miles < 1 ? miles.toFixed(1) : Math.round(miles).toLocaleString('en-US');
+  return `${displayedMiles} mi`;
+}
+
+export function formatRelativePosition(distanceNmi?: number, bearingDegrees?: number): string {
+  const distance = formatDistance(distanceNmi);
+  const direction = bearingDegrees === undefined ? undefined : bearingCardinal(bearingDegrees);
+  if (distance !== '—' && direction) return `${distance} ${direction}`;
+  if (distance !== '—') return `${distance} away`;
+  if (direction) return `${direction} of you`;
+  return 'Position unavailable';
+}
+
+export function estimateCurrentPosition(aircraft: Aircraft): RelativePosition | undefined {
+  const {
+    distanceNmi,
+    bearingDegrees,
+    groundSpeed,
+    track,
+    seenPositionSeconds,
+  } = aircraft;
+  if (
+    distanceNmi === undefined ||
+    bearingDegrees === undefined ||
+    groundSpeed === undefined ||
+    track === undefined ||
+    seenPositionSeconds === undefined ||
+    seenPositionSeconds < 0 ||
+    seenPositionSeconds > MAX_POSITION_ESTIMATE_AGE_SECONDS
+  ) {
+    return undefined;
+  }
+
+  const initialBearing = (bearingDegrees * Math.PI) / 180;
+  const trackRadians = (track * Math.PI) / 180;
+  const distanceMeters = distanceNmi * 1852;
+  const speedMetersPerSecond = groundSpeed * 0.514444;
+  const eastMeters =
+    distanceMeters * Math.sin(initialBearing) +
+    speedMetersPerSecond * Math.sin(trackRadians) * seenPositionSeconds;
+  const northMeters =
+    distanceMeters * Math.cos(initialBearing) +
+    speedMetersPerSecond * Math.cos(trackRadians) * seenPositionSeconds;
+  const projectedDistanceMeters = Math.hypot(eastMeters, northMeters);
+  const projectedBearing = (Math.atan2(eastMeters, northMeters) * 180) / Math.PI;
+
+  return {
+    distanceNmi: projectedDistanceMeters / 1852,
+    bearingDegrees: (projectedBearing + 360) % 360,
+  };
 }
 
 export function formatAltitude(barometric?: number | 'ground', geometric?: number): string {
@@ -86,7 +144,8 @@ export function formatHeading(track?: number): string {
 
 export function formatPositionAge(seconds?: number): string {
   if (seconds === undefined) return 'Position age unavailable';
-  if (seconds < 60) return 'Position seen just now';
+  if (seconds < 1) return 'Position seen just now';
+  if (seconds < 60) return `Position seen ${Math.round(seconds)}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `Position seen ${minutes}m ago`;
   return `Position seen ${Math.floor(minutes / 60)}h ago`;

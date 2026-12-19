@@ -5,24 +5,25 @@ import {
   ActivityIndicator,
   Linking,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Aircraft,
-  bearingCardinal,
   formatAltitude,
-  formatDistance,
   formatGroundSpeed,
   formatHeading,
   formatPositionAge,
+  formatRelativePosition,
+  estimateCurrentPosition,
   parseAircraftResponse,
   SEARCH_RADIUS_NAUTICAL_MILES,
+  type RelativePosition,
 } from './src/aircraft';
+import { fetchFlightRoute, type FlightRoute, type RouteAirport } from './src/routes';
 
 const COLORS = {
   background: '#07111C',
@@ -33,24 +34,38 @@ const COLORS = {
   muted: '#8FA6B9',
   accent: '#55E0B4',
   accentDim: '#173F3A',
-  warning: '#FFD07A',
   danger: '#FF968E',
-  radar: '#21445A',
 };
 
 type ScreenState = 'loading' | 'ready' | 'permission' | 'error';
+type MatchState = 'matching' | 'matched' | 'none' | 'error';
+
+interface CommercialCandidate {
+  aircraft: Aircraft;
+  route: FlightRoute;
+  currentPosition: RelativePosition;
+}
+
+interface RouteProspect {
+  aircraft: Aircraft;
+  currentPosition: RelativePosition;
+}
+
+const MAX_CURRENT_DISTANCE_NMI = 3;
 
 export default function App() {
-  const { width } = useWindowDimensions();
   const [screenState, setScreenState] = useState<ScreenState>('loading');
   const [aircraft, setAircraft] = useState<Aircraft[]>([]);
   const [coordinates, setCoordinates] = useState<Location.LocationObjectCoords | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [matchState, setMatchState] = useState<MatchState>('matching');
+  const [matchMessage, setMatchMessage] = useState('');
+  const [candidate, setCandidate] = useState<CommercialCandidate | null>(null);
   const mounted = useRef(true);
   const requestController = useRef<AbortController | null>(null);
-  const radarSize = Math.min(width - 72, 300);
+  const routeCache = useRef(new Map<string, FlightRoute | null>());
 
   useEffect(() => {
     mounted.current = true;
@@ -66,10 +81,13 @@ export default function App() {
     setRefreshing(true);
     setErrorMessage('');
     setScreenState('loading');
+    setMatchState('matching');
+    setMatchMessage('');
+    setCandidate(null);
     requestController.current?.abort();
     const controller = new AbortController();
     requestController.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
 
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -95,12 +113,101 @@ export default function App() {
       setAircraft(nearbyAircraft);
       setLastUpdated(new Date());
       setScreenState('ready');
+
+      const aircraftWithinRange = nearbyAircraft.flatMap((item) => {
+        const currentPosition = estimateCurrentPosition(item);
+        if (!currentPosition || currentPosition.distanceNmi > MAX_CURRENT_DISTANCE_NMI) {
+          return [];
+        }
+        return [{ aircraft: item, currentPosition }];
+      });
+
+      const prospectsByCallsign = new Map<string, RouteProspect>();
+      for (const prospect of aircraftWithinRange) {
+        const callsign = prospect.aircraft.flight?.toUpperCase();
+        if (!callsign) continue;
+        const current = prospectsByCallsign.get(callsign);
+        if (
+          !current ||
+          prospect.currentPosition.distanceNmi < current.currentPosition.distanceNmi
+        ) {
+          prospectsByCallsign.set(callsign, {
+            aircraft: prospect.aircraft,
+            currentPosition: prospect.currentPosition,
+          });
+        }
+      }
+
+      if (prospectsByCallsign.size === 0) {
+        setMatchMessage(
+          nearbyAircraft.length === 0
+            ? 'No aircraft positions were reported nearby.'
+            : aircraftWithinRange.length > 0
+              ? 'Aircraft are estimated within 3 NM, but none has a callsign to check against airline route records.'
+              : 'No aircraft with a recent, usable position estimate is within 3 NM right now.',
+        );
+        setMatchState('none');
+        return;
+      }
+
+      const lookups: Array<{
+        callsign: string;
+        prospect: RouteProspect;
+        route: FlightRoute | null | undefined;
+        failed: boolean;
+      }> = [];
+      for (const [callsign, prospect] of prospectsByCallsign) {
+        if (routeCache.current.has(callsign)) {
+          lookups.push({
+            callsign,
+            prospect,
+            route: routeCache.current.get(callsign),
+            failed: false,
+          });
+          continue;
+        }
+        try {
+          const route = await fetchFlightRoute(callsign, controller.signal);
+          routeCache.current.set(callsign, route);
+          lookups.push({ callsign, prospect, route, failed: false });
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          lookups.push({ callsign, prospect, route: null, failed: true });
+        }
+      }
+      if (!mounted.current) return;
+
+      const commercialCandidates = lookups
+        .flatMap((result) => {
+          if (!result.route?.airlineName) return [];
+          return [{
+            aircraft: result.prospect.aircraft,
+            route: result.route,
+            currentPosition: result.prospect.currentPosition,
+          }];
+        })
+        .sort(
+          (a, b) => a.currentPosition.distanceNmi - b.currentPosition.distanceNmi,
+        );
+      const mostLikely = commercialCandidates[0];
+      if (mostLikely) {
+        setCandidate(mostLikely);
+        setMatchState('matched');
+      } else if (lookups.some((lookup) => lookup.failed)) {
+        setMatchMessage('Some airline route checks failed, so Skytrace could not identify a likely flight. Try refreshing.');
+        setMatchState('error');
+      } else {
+        setMatchMessage(
+          `No airline route match was found for ${prospectsByCallsign.size} aircraft estimated within 3 NM.`,
+        );
+        setMatchState('none');
+      }
     } catch (error) {
       if (!mounted.current) return;
       const timedOut = controller.signal.aborted;
       setErrorMessage(
         timedOut
-          ? 'The aircraft request timed out. Check your connection and try again.'
+          ? 'The aircraft or route request timed out. Check your connection and try again.'
           : error instanceof Error
             ? error.message
             : 'Could not load nearby aircraft. Please try again.',
@@ -126,7 +233,7 @@ export default function App() {
     : 'Your location stays on this device';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
@@ -141,9 +248,9 @@ export default function App() {
         </View>
 
         <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>WHAT'S OVERHEAD</Text>
-          <Text style={styles.title}>Look up.{'\n'}Know more.</Text>
-          <Text style={styles.subtitle}>Live aircraft around your location.</Text>
+          <Text style={styles.eyebrow}>FLIGHTS NEAR YOU</Text>
+          <Text style={styles.title}>Aircraft overhead</Text>
+          <Text style={styles.subtitle}>The closest airline-matched aircraft estimated within 3 NM.</Text>
         </View>
 
         <View style={styles.locationRow}>
@@ -225,9 +332,9 @@ export default function App() {
           <>
             <View style={styles.sectionHeader}>
               <View>
-                <Text style={styles.sectionTitle}>Nearby aircraft</Text>
+                <Text style={styles.sectionTitle}>Closest airline-matched aircraft</Text>
                 <Text style={styles.sectionCaption}>
-                  {aircraft.length} detected · {SEARCH_RADIUS_NAUTICAL_MILES} NM radius
+                  Current position estimate · {aircraft.length} aircraft scanned
                 </Text>
               </View>
               <View style={styles.updatedBadge}>
@@ -239,41 +346,36 @@ export default function App() {
               </View>
             </View>
 
-            <View style={styles.radarCard}>
-              <View style={styles.radarTopline}>
-                <Text style={styles.radarLabel}>LOCAL RADAR</Text>
-                <Text style={styles.radarScale}>OUTER RING · {SEARCH_RADIUS_NAUTICAL_MILES} NM</Text>
-              </View>
-              <Radar aircraft={aircraft} size={radarSize} />
-              <View style={styles.radarLegend}>
-                <View style={styles.legendDot} />
-                <Text style={styles.legendText}>YOUR POSITION</Text>
-                <View style={[styles.legendDot, styles.legendAircraft]} />
-                <Text style={styles.legendText}>AIRCRAFT</Text>
-              </View>
-            </View>
-
-            {aircraft.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>A quiet patch of sky</Text>
-                <Text style={styles.emptyMessage}>
-                  No aircraft positions came through this time. Try again later; aircraft may be outside the 25 NM search radius.
+            {matchState === 'matching' && (
+              <View style={styles.stateCard}>
+                <ActivityIndicator color={COLORS.accent} size="large" />
+                <Text style={styles.stateTitle}>Checking likely passes</Text>
+                <Text style={styles.stateMessage}>
+                  Matching close approach tracks to airline route records.
                 </Text>
               </View>
-            ) : (
-              <View style={styles.aircraftList}>
-                {aircraft.map((item) => (
-                  <AircraftCard aircraft={item} key={item.hex} />
-                ))}
+            )}
+
+            {matchState === 'matched' && candidate && (
+              <AircraftCard candidate={candidate} />
+            )}
+
+            {(matchState === 'none' || matchState === 'error') && (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>
+                  {matchState === 'error' ? 'Route lookup unavailable' : 'No airline match nearby'}
+                </Text>
+                <Text style={styles.emptyMessage}>{matchMessage}</Text>
               </View>
             )}
 
             <View style={styles.disclaimer}>
-              <Text style={styles.disclaimerTitle}>POSITION DATA, NOT A FLIGHT PLAN</Text>
+              <Text style={styles.disclaimerTitle}>BEST CURRENT TRACK ESTIMATE</Text>
               <Text style={styles.disclaimerText}>
-                This first version shows live ADS-B signals. It does not include verified departure or destination airports.
+                Skytrace estimates current positions from each report’s age, track and speed, then selects the closest airline-matched aircraft within 3 NM. A route match is not a confirmed flight plan.
               </Text>
             </View>
+
           </>
         )}
       </ScrollView>
@@ -281,78 +383,36 @@ export default function App() {
   );
 }
 
-function Radar({ aircraft, size }: { aircraft: Aircraft[]; size: number }) {
-  const center = size / 2;
-  const radius = size / 2 - 18;
-  const rings = [0.34, 0.67, 1];
-
-  return (
-    <View style={styles.radarWrap}>
-      <View style={[styles.radar, { width: size, height: size }]}>
-        {rings.map((fraction) => {
-          const diameter = radius * 2 * fraction;
-          return (
-            <View
-              key={fraction}
-              style={[
-                styles.radarRing,
-                {
-                  width: diameter,
-                  height: diameter,
-                  borderRadius: diameter / 2,
-                  left: center - diameter / 2,
-                  top: center - diameter / 2,
-                },
-              ]}
-            />
-          );
-        })}
-        <View style={[styles.radarAxis, { left: center - 0.5, height: radius * 2, top: center - radius }]} />
-        <View style={[styles.radarAxis, { top: center - 0.5, width: radius * 2, left: center - radius }]} />
-        <Text style={[styles.radarDirection, { left: center - 5, top: 0 }]}>N</Text>
-        <Text style={[styles.radarDirection, { left: size - 13, top: center - 7 }]}>E</Text>
-        <Text style={[styles.radarDirection, { left: center - 5, top: size - 16 }]}>S</Text>
-        <Text style={[styles.radarDirection, { left: 3, top: center - 7 }]}>W</Text>
-        {aircraft.map((item) => {
-          if (item.distanceNmi === undefined || item.bearingDegrees === undefined) return null;
-          const plottedDistance = Math.min(item.distanceNmi / SEARCH_RADIUS_NAUTICAL_MILES, 1) * radius;
-          const angle = (item.bearingDegrees * Math.PI) / 180;
-          return (
-            <View
-              key={item.hex}
-              style={[
-                styles.aircraftBlip,
-                {
-                  left: center + Math.sin(angle) * plottedDistance - 5,
-                  top: center - Math.cos(angle) * plottedDistance - 5,
-                },
-              ]}
-            />
-          );
-        })}
-        <View style={[styles.userBlip, { left: center - 5, top: center - 5 }]} />
-      </View>
-    </View>
-  );
-}
-
-function AircraftCard({ aircraft }: { aircraft: Aircraft }) {
+function AircraftCard({ candidate }: { candidate: CommercialCandidate }) {
+  const { aircraft, route, currentPosition } = candidate;
   const callsign = aircraft.flight || aircraft.registration || aircraft.hex.toUpperCase();
   const details = [aircraft.registration, aircraft.type].filter(Boolean).join('  ·  ');
 
   return (
     <View style={styles.aircraftCard}>
+      <View style={styles.airlineBadge}>
+        <Text style={styles.airlineBadgeText}>LIKELY AIRLINE FLIGHT</Text>
+      </View>
       <View style={styles.aircraftHeading}>
         <View style={styles.aircraftIdentity}>
+          <Text style={styles.airlineName}>{route.airlineName ?? 'Airline identified'}</Text>
           <Text style={styles.callsign}>{callsign}</Text>
           {details ? <Text style={styles.aircraftDetails}>{details}</Text> : null}
         </View>
         <View style={styles.distancePill}>
-          <Text style={styles.distanceValue}>{formatDistance(aircraft.distanceNmi)}</Text>
-          <Text style={styles.distanceDirection}>
-            {aircraft.bearingDegrees === undefined ? 'FROM YOU' : bearingCardinal(aircraft.bearingDegrees)}
+          <Text style={styles.distanceValue}>
+            {formatRelativePosition(currentPosition.distanceNmi, currentPosition.bearingDegrees)}
           </Text>
+          <Text style={styles.distanceDirection}>ESTIMATED NOW</Text>
         </View>
+      </View>
+
+      <View style={styles.currentEstimate}>
+        <View style={styles.currentEstimateCopy}>
+          <Text style={styles.metricLabel}>LAST POSITION REPORT</Text>
+          <Text style={styles.currentEstimateValue}>{formatPositionAge(aircraft.seenPositionSeconds)}</Text>
+        </View>
+        <Text style={styles.currentEstimateAge}>EXTRAPOLATED</Text>
       </View>
 
       <View style={styles.metricsRow}>
@@ -361,10 +421,35 @@ function AircraftCard({ aircraft }: { aircraft: Aircraft }) {
         <Metric label="TRACK" value={formatHeading(aircraft.track)} />
       </View>
 
-      <View style={styles.aircraftFooter}>
-        <Text style={styles.hexLabel}>ICAO {aircraft.hex.toUpperCase()}</Text>
-        <Text style={styles.ageLabel}>{formatPositionAge(aircraft.seenPositionSeconds)}</Text>
+      <View style={styles.routePanel}>
+        <Text style={styles.routeAirline}>{route.airlineName ?? 'Airline route match'}</Text>
+        <View style={styles.routeAirports}>
+          <AirportSummary label="FROM" airport={route.origin} />
+          <Text style={styles.routeArrow}>→</Text>
+          <AirportSummary label="TO" airport={route.destination} />
+        </View>
       </View>
+
+      <Text style={styles.routeSource}>
+        Current position estimated from report age, track and speed. Route is a callsign match, not a confirmed flight plan.
+      </Text>
+
+    </View>
+  );
+}
+
+function AirportSummary({ label, airport }: { label: string; airport?: RouteAirport }) {
+  const code = airport?.iataCode || airport?.icaoCode;
+  const place = airport?.municipality || airport?.name || airport?.country || 'Not available';
+
+  return (
+    <View style={styles.routeAirport}>
+      <Text style={styles.routeAirportLabel}>{label}</Text>
+      <Text style={styles.routeAirportCode}>{code ?? '—'}</Text>
+      <Text numberOfLines={2} style={styles.routeAirportPlace}>{place}</Text>
+      {airport?.name && airport.municipality ? (
+        <Text numberOfLines={2} style={styles.routeAirportName}>{airport.name}</Text>
+      ) : null}
     </View>
   );
 }
@@ -442,8 +527,8 @@ const styles = StyleSheet.create({
   },
   title: {
     color: COLORS.text,
-    fontSize: 40,
-    lineHeight: 44,
+    fontSize: 34,
+    lineHeight: 39,
     fontWeight: '800',
     letterSpacing: -1.2,
   },
@@ -542,105 +627,26 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.5,
   },
-  radarCard: {
-    alignItems: 'center',
-    padding: 15,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    marginBottom: 18,
-  },
-  radarTopline: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 7,
-  },
-  radarLabel: {
-    color: COLORS.text,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1.3,
-  },
-  radarScale: {
-    color: COLORS.muted,
-    fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-  },
-  radarWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radar: {
-    overflow: 'hidden',
-  },
-  radarRing: {
-    position: 'absolute',
-    borderWidth: 1,
-    borderColor: COLORS.radar,
-    backgroundColor: '#0A1824',
-  },
-  radarAxis: {
-    position: 'absolute',
-    backgroundColor: '#1B394C',
-  },
-  radarDirection: {
-    position: 'absolute',
-    color: '#7894A8',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  aircraftBlip: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.warning,
-    borderWidth: 2,
-    borderColor: '#493E29',
-  },
-  userBlip: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.accent,
-    borderWidth: 2,
-    borderColor: '#275E50',
-  },
-  radarLegend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  legendDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.accent,
-    marginRight: 6,
-  },
-  legendAircraft: {
-    backgroundColor: COLORS.warning,
-    marginLeft: 17,
-  },
-  legendText: {
-    color: COLORS.muted,
-    fontSize: 8,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-  },
-  aircraftList: {
-    gap: 10,
-  },
   aircraftCard: {
     padding: 15,
     borderRadius: 15,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
+  },
+  airlineBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 6,
+    backgroundColor: COLORS.accentDim,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginBottom: 12,
+  },
+  airlineBadgeText: {
+    color: COLORS.accent,
+    fontSize: 8,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   aircraftHeading: {
     flexDirection: 'row',
@@ -664,6 +670,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 4,
   },
+  airlineName: {
+    color: COLORS.accent,
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 5,
+  },
   distancePill: {
     alignItems: 'flex-end',
     paddingLeft: 8,
@@ -679,6 +691,32 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.6,
     marginTop: 3,
+  },
+  currentEstimate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 11,
+    marginBottom: 11,
+  },
+  currentEstimateCopy: {
+    flex: 1,
+  },
+  currentEstimateValue: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  currentEstimateAge: {
+    color: COLORS.muted,
+    fontSize: 8,
+    fontWeight: '700',
+    textAlign: 'right',
+    marginLeft: 8,
   },
   metricsRow: {
     flexDirection: 'row',
@@ -703,20 +741,62 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  aircraftFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  routePanel: {
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceRaised,
     marginTop: 10,
+    padding: 11,
   },
-  hexLabel: {
-    color: '#70899D',
-    fontSize: 9,
+  routeAirline: {
+    color: COLORS.text,
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    marginBottom: 10,
   },
-  ageLabel: {
-    color: '#70899D',
+  routeAirports: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  routeAirport: {
+    flex: 1,
+    minWidth: 0,
+  },
+  routeAirportLabel: {
+    color: COLORS.muted,
+    fontSize: 8,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginBottom: 5,
+  },
+  routeAirportCode: {
+    color: COLORS.accent,
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  routeAirportPlace: {
+    color: COLORS.text,
+    fontSize: 10,
+    fontWeight: '600',
+    lineHeight: 14,
+    marginTop: 3,
+  },
+  routeAirportName: {
+    color: COLORS.muted,
     fontSize: 9,
+    lineHeight: 13,
+    marginTop: 2,
+  },
+  routeArrow: {
+    color: COLORS.muted,
+    fontSize: 19,
+    paddingHorizontal: 9,
+    marginTop: 14,
+  },
+  routeSource: {
+    color: COLORS.muted,
+    fontSize: 9,
+    lineHeight: 13,
+    marginTop: 10,
   },
   emptyCard: {
     padding: 18,
