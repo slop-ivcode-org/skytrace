@@ -24,7 +24,12 @@ const {
   formatRelativePosition,
   parseAircraftResponse,
 } = aircraftUtils;
-const { parseFlightRouteResponse } = routeUtils;
+const {
+  fetchFlightByCallsign,
+  fetchFlightRoute,
+  parseFlightByCallsignResponse,
+  parseFlightRouteResponse,
+} = routeUtils;
 
 test('parses valid aircraft, ignores malformed entries, and sorts by distance', () => {
   const aircraft = parseAircraftResponse({
@@ -66,26 +71,200 @@ test('formats missing and available live fields without inventing values', () =>
   assert.equal(formatPositionAge(undefined), 'Position age unavailable');
 });
 
-test('parses route airports and airline from the callsign lookup response', () => {
+test('parses the current aircraft route, provenance, aircraft details, and photo credit', () => {
   const route = parseFlightRouteResponse({
-    response: {
-      flightroute: {
-        callsign: 'ASA664',
-        airline: { name: 'Alaska Airlines' },
-        origin: { iata_code: 'LAS', icao_code: 'KLAS', municipality: 'Las Vegas' },
-        destination: { iata_code: 'SEA', icao_code: 'KSEA', municipality: 'Seattle' },
-      },
+    operator: { name: 'Delta Air Lines' },
+    typecode: 'BCS1',
+    typeName: 'AIRBUS A220-100',
+    year: 2019,
+    typeSpecs: { manufacturer: 'AIRBUS' },
+    route: {
+      confidence: 0.95,
+      source: 'observed',
+      originSource: 'trajectory',
+      routeContradicted: false,
+    },
+    liveFlight: {
+      callsign: 'DAL1238',
+      origin: { iata: 'SLC', icao: 'KSLC', municipality: 'Salt Lake City', country: 'US' },
+      dest: { iata: 'PDX', icao: 'KPDX', municipality: 'Portland', country: 'US' },
+      originSource: 'trajectory',
+      estimated: false,
+    },
+    photo: {
+      thumbnail: '/photos/plane_640.webp',
+      photographer: 'Ganbaruby',
+      source: 'wikimedia',
+      link: 'https://commons.wikimedia.org/wiki/File:Plane.jpg',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
     },
   });
 
-  assert.equal(route.callsign, 'ASA664');
-  assert.equal(route.airlineName, 'Alaska Airlines');
-  assert.equal(route.origin.iataCode, 'LAS');
-  assert.equal(route.destination.municipality, 'Seattle');
+  assert.equal(route.callsign, 'DAL1238');
+  assert.equal(route.airlineName, 'Delta Air Lines');
+  assert.equal(route.origin.iataCode, 'SLC');
+  assert.equal(route.origin.icaoCode, 'KSLC');
+  assert.equal(route.destination.municipality, 'Portland');
+  assert.equal(route.source, 'observed');
+  assert.equal(route.originSource, 'trajectory');
+  assert.equal(route.confidence, 0.95);
+  assert.equal(route.aircraftTypeName, 'AIRBUS A220-100');
+  assert.equal(route.typeCode, 'BCS1');
+  assert.equal(route.aircraftYear, 2019);
+  assert.equal(route.manufacturer, 'AIRBUS');
+  assert.equal(route.photo.uri, 'https://map.flights/photos/plane_640.webp');
+  assert.equal(route.photo.photographer, 'Ganbaruby');
+  assert.equal(route.photo.license, 'CC BY-SA 4.0');
 });
 
-test('returns no route when the lookup response has no airport match', () => {
-  assert.equal(parseFlightRouteResponse({ response: { flightroute: null } }), null);
+test('does not present a historical route as current while retaining aircraft details', () => {
+  const aircraftInfo = parseFlightRouteResponse({
+    route: { origin: { iata: 'SLC' }, dest: { iata: 'PDX' } },
+    liveFlight: null,
+    typeName: 'AIRBUS A220-100',
+    photo: { thumbnail: '/photos/plane_640.webp' },
+  });
+
+  assert.ok(aircraftInfo);
+  assert.equal(aircraftInfo.origin, undefined);
+  assert.equal(aircraftInfo.destination, undefined);
+  assert.equal(aircraftInfo.aircraftTypeName, 'AIRBUS A220-100');
+  assert.equal(aircraftInfo.photo.uri, 'https://map.flights/photos/plane_640.webp');
+});
+
+test('fetches route information by normalized aircraft hex address', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = '';
+  globalThis.fetch = async (input) => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify({
+      liveFlight: {
+        callsign: 'DAL1238',
+        origin: { iata: 'SLC' },
+        dest: { iata: 'PDX' },
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  try {
+    const route = await fetchFlightRoute(' A06E11 ');
+    assert.equal(requestedUrl, 'https://map.flights/api/v1/aircraft/a06e11');
+    assert.equal(route.callsign, 'DAL1238');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('returns no route when the aircraft endpoint has no current flight', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+
+  try {
+    assert.equal(await fetchFlightRoute('a06e11'), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('parses a flight-number result with its current route, position, and photo attribution', () => {
+  const result = parseFlightByCallsignResponse({
+    flight: {
+      callsign: 'DAL1238',
+      hex: 'a06e11',
+      typecode: 'BCS1',
+      origin: { iata: 'SLC', icao: 'KSLC', municipality: 'Salt Lake City' },
+      dest: { iata: 'PDX', icao: 'KPDX', municipality: 'Portland' },
+      originSource: 'trajectory',
+      destSource: 'schedule',
+      confidence: 0.88,
+    },
+    airline: { name: 'Delta Air Lines' },
+    ticket: { number: 'DL1238', basis: 'link' },
+    typeName: 'AIRBUS A220-100',
+    yearEstimate: 2019,
+    photo: {
+      thumbnail: '/photos/plane_640.webp',
+      photographer: 'Ganbaruby',
+      source: 'commons',
+      title: 'N127DU Delta 20210606',
+      modified: true,
+      link: 'https://commons.wikimedia.org/wiki/File:Plane.jpg',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    },
+    live: {
+      hex: 'a06e11',
+      callsign: 'DAL1238',
+      registration: 'N127DU',
+      typecode: 'BCS1',
+      onGround: false,
+      altBaro: 8950,
+      altGeom: 8700,
+      gs: 243,
+      track: 286.5,
+      seenPos: 0,
+      est: true,
+    },
+  });
+
+  assert.ok(result);
+  assert.equal(result.isLive, true);
+  assert.equal(result.aircraftHex, 'a06e11');
+  assert.equal(result.route.ticketNumber, 'DL1238');
+  assert.equal(result.route.callsign, 'DAL1238');
+  assert.equal(result.route.origin.iataCode, 'SLC');
+  assert.equal(result.route.destination.iataCode, 'PDX');
+  assert.equal(result.route.originSource, 'trajectory');
+  assert.equal(result.route.destinationSource, 'schedule');
+  assert.equal(result.route.confidence, 0.88);
+  assert.equal(result.route.aircraftYearEstimate, 2019);
+  assert.equal(result.route.photo.title, 'N127DU Delta 20210606');
+  assert.equal(result.route.photo.modified, true);
+  assert.equal(result.aircraft.positionEstimated, true);
+  assert.equal(result.aircraft.altitudeBaro, 8950);
+  assert.equal(result.aircraft.groundSpeed, 243);
+});
+
+test('normalizes flight numbers and resolves them through the current-callsign endpoint', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = '';
+  globalThis.fetch = async (input) => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify({
+      flight: {
+        callsign: 'DAL1238',
+        hex: 'a06e11',
+        origin: { iata: 'SLC' },
+        dest: { iata: 'PDX' },
+      },
+      ticket: { number: 'DL1238', basis: 'link' },
+      live: null,
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  try {
+    const result = await fetchFlightByCallsign(' DL 1238 ');
+    assert.equal(
+      requestedUrl,
+      'https://map.flights/api/v1/flights/by-callsign/DL1238',
+    );
+    assert.equal(result.route.ticketNumber, 'DL1238');
+    assert.equal(result.isLive, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('returns no flight when the callsign resolver has no current record', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+
+  try {
+    assert.equal(await fetchFlightByCallsign('DL1238'), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('projects a fresh aircraft position using report age, speed, and track', () => {

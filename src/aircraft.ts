@@ -5,6 +5,7 @@ export interface Aircraft {
   flight?: string;
   registration?: string;
   type?: string;
+  positionEstimated?: boolean;
   altitudeBaro?: number | 'ground';
   altitudeGeom?: number;
   groundSpeed?: number;
@@ -52,6 +53,7 @@ export function parseAircraftResponse(payload: unknown): Aircraft[] {
         flight: optionalString(entry.flight),
         registration: optionalString(entry.r),
         type: optionalString(entry.t),
+        ...(entry.est === true ? { positionEstimated: true } : {}),
         altitudeBaro: barometricAltitude,
         altitudeGeom: optionalNumber(entry.alt_geom),
         groundSpeed: optionalNumber(entry.gs),
