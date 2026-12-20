@@ -1,6 +1,22 @@
 # Skytrace
 
-A mobile app for exploring nearby aircraft from live ADS-B positions.
+Ever look up and wonder where that plane is headed? Skytrace helps you find out—whether it’s somewhere fun or somewhere boring... like Idaho. Spot an aircraft overhead, explore its route and details, or search by flight number when no nearby plane turns up.
+
+## What the app does
+
+- **Finds an aircraft overhead:** uses your foreground location and live ADS-B positions to find the closest aircraft estimated within 3 nautical miles.
+- **Shows the flight:** displays the callsign, route origin and destination, relative direction and distance, altitude, speed, and track when available.
+- **Adds aircraft details:** includes the aircraft type, year, operator, and a photo with its source and license credit when available.
+- **Offers a fallback search:** when no overhead aircraft is found—or a location scan cannot run—the app lets you search with a commercial flight number such as `DL1238` or a transmitted callsign such as `DAL1238`. Results are labeled as live or recent.
+
+## How it works
+
+1. Skytrace requests location access while the app is in use and fetches nearby positions from [ADSB.lol](https://adsb.lol/).
+2. It estimates current positions from recent reports and selects the closest usable aircraft within 3 NM.
+3. For that aircraft, Skytrace looks up route and aircraft details from [map.flights](https://map.flights/), using the aircraft's six-character ICAO address.
+4. If there is no aircraft within range, Skytrace shows the manual flight search instead. That search uses map.flights' flight resolver and works without location access.
+
+The app fetches a snapshot when opened and when you tap refresh; it does not poll in the background. No map credentials or API keys are needed for the current keyless setup.
 
 ## Run locally
 
@@ -10,27 +26,36 @@ A mobile app for exploring nearby aircraft from live ADS-B positions.
    npm install
    ```
 
-2. Start the Expo development server:
+2. Start Expo:
 
    ```sh
    npx expo start
    ```
 
-3. Open the project in Expo Go on a phone, or launch an available Android emulator. Allow foreground location access when prompted.
+3. Open the project in Expo Go on a phone or in an Android emulator. Allow foreground location access to use the overhead scan; manual flight search remains available if location is unavailable.
 
-The app requests location only while in use and fetches one nearby-aircraft snapshot when opened or when you tap refresh. It does not poll in the background. The flight card and scan status view work without map credentials or API keys.
+## Build an Android APK
 
-## Data and limitations
+With the Android SDK and Java configured, build a standalone release APK from the project root:
 
-Skytrace requests nearby aircraft directly from [ADSB.lol](https://adsb.lol/) using the device's current coordinates. Its anonymous tier is limited to 500 requests per day per IP, so people sharing an IP also share that limit. Keep refreshes intentional. For the closest aircraft estimated to be within 3 NM, Skytrace makes one lookup using that aircraft's six-character ICAO hex address at the [map.flights aircraft API](https://map.flights/api/v1/aircraft/). It uses the current `liveFlight` route, not a callsign-only route record, and displays the route source and confidence when provided. The same response may include aircraft type, year, operator and a photo with its photographer and license credit.
+```powershell
+cd android
+.\gradlew.bat assembleRelease
+```
 
-The map.flights API is in private beta. Its documentation allows anonymous access with a deliberately tight per-IP limit; this app currently uses that keyless access and makes at most one route lookup per scan. map.flights also offers free, non-commercial home keys limited to one 50 km area and its own receiver-network data. API data is provided without an availability guarantee and is not for operationally critical use. If the route service declines or limits a request, Skytrace reports the lookup failure rather than substituting an unverified route.
+The APK is created at `android\app\build\outputs\apk\release\app-release.apk`. The current release build uses the debug signing key, so it is suitable for local testing, not Play Store distribution. On Windows, if CMake/Ninja reports path-length errors, try building from a shorter checkout path.
 
-Skytrace checks for an aircraft overhead first. If it finds a current aircraft within 3 NM, it shows that aircraft and does not offer manual search, even if route information is unavailable. Only when no overhead aircraft is found (or the scan cannot run) does it offer a manual search by commercial flight number (for example, `DL1238`) or transmitted callsign (for example, `DAL1238`). It uses map.flights' current-flight resolver, which can translate IATA flight numbers to callsigns and returns the live flight when available; otherwise it may return a recent flight record, which the app labels separately. If that result has no photo, Skytrace makes one aircraft-detail lookup by hex for the image and additional aircraft details.
+## Data notes and attribution
 
-The ADS-B feed provides aircraft identity and live fields such as position, horizontal distance in statute miles, bearing, altitude, speed, and track when available. For reports up to 60 seconds old, Skytrace estimates the current horizontal position by extending the reported track and ground speed; older or incomplete reports cannot be used to select a candidate. It selects the closest aircraft whose estimated current position is within 3 NM. This assumes the aircraft maintained its track and speed since the report. map.flights route source/confidence may vary, and route information is not an official flight plan.
+Skytrace estimates an aircraft's current horizontal position from its reported position, speed, track, and report age. Route details come from map.flights and may not be available for every aircraft. A manual search may return a recent flight record when a live flight is unavailable; the app labels it accordingly. Route details are informational, not an official flight plan.
 
-map.flights requires this attribution wherever its data is shown: “Flight data (c) map.flights, adsb.fi; attribution required. Contains information from Mictronics Aircraft Database, which is made available under the ODC Attribution License (ODC-BY 1.0). Contains information from plane-alert-db (sdr-enthusiasts), which is made available under the Open Database License (ODbL 1.0).” Aircraft photos may have separate licenses and photographer credits, which Skytrace displays alongside each image.
+ADSB.lol's anonymous tier allows up to 500 requests per day per IP. map.flights keyless access is rate-limited and the API is in private beta, so availability and route coverage can vary. Skytrace reports when route information cannot be retrieved rather than inventing a route.
+
+When map.flights data is shown, Skytrace displays this required attribution:
+
+> Flight data (c) map.flights, adsb.fi; attribution required. Contains information from Mictronics Aircraft Database, which is made available under the ODC Attribution License (ODC-BY 1.0). Contains information from plane-alert-db (sdr-enthusiasts), which is made available under the Open Database License (ODbL 1.0).
+
+Aircraft photos may have separate photographer credits and licenses, which are shown with the image.
 
 ## Checks
 
