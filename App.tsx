@@ -422,16 +422,16 @@ function AircraftCard({ candidate }: { candidate: CommercialCandidate }) {
       </View>
 
       <View style={styles.routePanel}>
-        <Text style={styles.routeAirline}>{route.airlineName ?? 'Airline route match'}</Text>
+        <Text style={styles.routeAirline}>UNVERIFIED DATABASE ROUTE</Text>
         <View style={styles.routeAirports}>
-          <AirportSummary label="FROM" airport={route.origin} />
+          <AirportSummary label="DB ORIGIN" airport={route.origin} />
           <Text style={styles.routeArrow}>→</Text>
-          <AirportSummary label="TO" airport={route.destination} />
+          <AirportSummary label="DB DESTINATION" airport={route.destination} />
         </View>
       </View>
 
       <Text style={styles.routeSource}>
-        Current position estimated from report age, track and speed. Route is a callsign match, not a confirmed flight plan.
+        ADSBDB matches by callsign and may show another flight’s route. Live ADS-B position does not verify the origin or destination.
       </Text>
 
     </View>
