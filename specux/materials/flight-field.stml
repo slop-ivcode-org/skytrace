@@ -1,0 +1,19 @@
+---
+id: flight-field
+name: Flight number field
+description: Visual-only flight-number or callsign input.
+type: text-field
+preview-size:
+  width: 240
+  height: 48
+attributes:
+  text:
+    type: string
+    default: e.g. DL1238 or DAL1238
+    overridable: true
+  color:
+    type: string
+    default: "var(--theme-muted)"
+    overridable: true
+---
+<div style="box-sizing:border-box;width:100%;height:100%;display:flex;align-items:center;padding:0 12px;border:1px solid var(--theme-border);border-radius:10px;background:var(--theme-surface-raised);color:${attributes.color};font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;font-weight:500;">${attributes.text}</div>

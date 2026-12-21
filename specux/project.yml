@@ -1,0 +1,7 @@
+name: Skytrace
+description: Find nearby aircraft overhead and explore available flight routes and aircraft details.
+specux: "0.1.0-SNAPSHOT"
+screens:
+  - id: home
+    file: screens/home/screen.yml
+theme: theme.yml

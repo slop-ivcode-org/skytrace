@@ -1,0 +1,39 @@
+---
+id: label
+name: Text label
+description: Reusable typography for Skytrace headings, values, captions, and notes.
+type: label
+preview-size:
+  width: 240
+  height: 48
+attributes:
+  text:
+    type: string
+    default: Label
+    overridable: true
+  color:
+    type: string
+    default: "var(--theme-text)"
+    overridable: true
+  fontSize:
+    type: number
+    default: 14
+    overridable: true
+  fontWeight:
+    type: number
+    default: 500
+    overridable: true
+  letterSpacing:
+    type: number
+    default: 0
+    overridable: true
+  lineHeight:
+    type: number
+    default: 20
+    overridable: true
+  align:
+    type: string
+    default: left
+    overridable: true
+---
+<div style="box-sizing:border-box;width:100%;height:100%;color:${attributes.color};font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:${attributes.fontSize}px;font-weight:${attributes.fontWeight};letter-spacing:${attributes.letterSpacing}px;line-height:${attributes.lineHeight}px;text-align:${attributes.align};white-space:normal;">${attributes.text}</div>

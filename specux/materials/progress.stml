@@ -1,0 +1,19 @@
+---
+id: progress
+name: Scan progress indicator
+description: Static preview of the scanning activity indicator.
+type: progress
+preview-size:
+  width: 36
+  height: 36
+attributes:
+  color:
+    type: string
+    default: "var(--theme-accent)"
+    overridable: true
+  trackColor:
+    type: string
+    default: "var(--theme-border)"
+    overridable: true
+---
+<div style="box-sizing:border-box;width:26px;height:26px;margin:5px;border:2px solid ${attributes.trackColor};border-top-color:${attributes.color};border-radius:50%;"></div>

@@ -1,0 +1,873 @@
+name: Skytrace Home
+description: A dark, scrollable mobile screen that checks for a nearby aircraft first
+  and offers manual flight lookup only when the scan cannot find one.
+note: Portrait mobile layout. Flight and route values in the named preview states
+  are illustrative examples, not current live aircraft data.
+spec: screens/home/specs/screen.md
+layers:
+- id: base
+  name: Base
+materials:
+- id: screen-background
+  src: materials/panel.stml
+  layer: base
+  attributes:
+    background: var(--theme-background)
+    borderColor: var(--theme-background)
+    radius: 0
+  position:
+    x: 0
+    y: 0
+  size:
+    width: 390
+    height: 1200
+- id: brand-wordmark
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: SKYTRACE
+    color: var(--theme-text)
+    fontSize: 15
+    fontWeight: 800
+    letterSpacing: 2.8
+    lineHeight: 22
+  position:
+    x: 22
+    y: 16
+  size:
+    width: 200
+    height: 24
+- id: brand-tagline
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: THE SKY, A LITTLE CLOSER
+    color: var(--theme-muted)
+    fontSize: 8
+    fontWeight: 700
+    letterSpacing: 1.65
+    lineHeight: 14
+  position:
+    x: 22
+    y: 39
+  size:
+    width: 240
+    height: 24
+- id: adsb-badge
+  src: materials/panel.stml
+  layer: base
+  attributes:
+    background: var(--theme-badge-background)
+    borderColor: var(--theme-badge-border)
+    radius: 16
+  position:
+    x: 284
+    y: 17
+  size:
+    width: 84
+    height: 29
+- id: adsb-badge-label
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: ADS-B
+    color: var(--theme-accent)
+    fontSize: 9
+    fontWeight: 800
+    letterSpacing: 1
+    lineHeight: 22
+    align: center
+  position:
+    x: 289
+    y: 19
+  size:
+    width: 74
+    height: 24
+- id: section-eyebrow
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: FLIGHTS NEAR YOU
+    color: var(--theme-accent)
+    fontSize: 10
+    fontWeight: 800
+    letterSpacing: 2.1
+    lineHeight: 16
+  position:
+    x: 22
+    y: 79
+  size:
+    width: 250
+    height: 24
+- id: screen-title
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: Aircraft overhead
+    color: var(--theme-text)
+    fontSize: 34
+    fontWeight: 800
+    letterSpacing: -1.2
+    lineHeight: 40
+  position:
+    x: 22
+    y: 100
+  size:
+    width: 346
+    height: 44
+- id: screen-subtitle
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: We check for an aircraft overhead first, then offer flight search if none
+      is found.
+    color: var(--theme-muted)
+    fontSize: 13
+    fontWeight: 400
+    lineHeight: 19
+  position:
+    x: 22
+    y: 147
+  size:
+    width: 346
+    height: 43
+- id: location-surface
+  src: materials/panel.stml
+  layer: base
+  attributes:
+    background: var(--theme-surface)
+    borderColor: var(--theme-border)
+    radius: 14
+  position:
+    x: 22
+    y: 202
+  size:
+    width: 346
+    height: 62
+- id: location-icon
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: GPS
+    color: var(--theme-accent)
+    fontSize: 12
+    fontWeight: 800
+    lineHeight: 30
+    align: center
+  position:
+    x: 32
+    y: 215
+  size:
+    width: 36
+    height: 36
+- id: location-heading
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: YOUR LOCATION
+    color: var(--theme-muted)
+    fontSize: 8
+    fontWeight: 800
+    letterSpacing: 1.25
+    lineHeight: 13
+  position:
+    x: 80
+    y: 211
+  size:
+    width: 205
+    height: 24
+- id: location-value
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: Your location stays on this device
+    color: var(--theme-text)
+    fontSize: 11
+    fontWeight: 600
+    lineHeight: 17
+  position:
+    x: 80
+    y: 231
+  size:
+    width: 215
+    height: 24
+- id: refresh-button
+  src: materials/button.stml
+  layer: base
+  attributes:
+    text: REFRESH
+    background: var(--theme-surface-raised)
+    color: var(--theme-accent)
+    radius: 12
+    fontSize: 7
+    letterSpacing: 0
+  position:
+    x: 318
+    y: 213
+  size:
+    width: 40
+    height: 40
+- id: scan-panel
+  src: materials/panel.stml
+  layer: base
+  attributes:
+    background: var(--theme-surface)
+    borderColor: var(--theme-border)
+    radius: 14
+  position:
+    x: 22
+    y: 284
+  size:
+    width: 346
+    height: 126
+- id: scan-progress
+  src: materials/progress.stml
+  layer: base
+  position:
+    x: 39
+    y: 302
+  size:
+    width: 36
+    height: 36
+- id: scan-title
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: Scanning nearby airspace
+    color: var(--theme-text)
+    fontSize: 16
+    fontWeight: 700
+    lineHeight: 24
+  position:
+    x: 88
+    y: 298
+  size:
+    width: 250
+    height: 28
+- id: scan-message
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: Getting your position and checking for live aircraft.
+    color: var(--theme-muted)
+    fontSize: 11
+    fontWeight: 400
+    lineHeight: 17
+  position:
+    x: 88
+    y: 328
+  size:
+    width: 250
+    height: 44
+- id: flight-search
+  type: group
+  layer: base
+  position:
+    x: 22
+    y: 284
+  size:
+    width: 346
+    height: 228
+  visible: false
+  children:
+  - id: search-background
+    src: materials/panel.stml
+    attributes:
+      background: var(--theme-surface)
+      borderColor: var(--theme-border)
+      radius: 14
+    position:
+      x: 0
+      y: 0
+    size:
+      width: 346
+      height: 228
+  - id: search-title
+    src: materials/label.stml
+    attributes:
+      text: No flight overhead
+      color: var(--theme-text)
+      fontSize: 16
+      fontWeight: 700
+      lineHeight: 24
+    position:
+      x: 14
+      y: 11
+    size:
+      width: 318
+      height: 26
+  - id: search-hint
+    src: materials/label.stml
+    attributes:
+      text: No current usable position estimate is within 3 NM. Search by flight number
+        or callsign.
+      color: var(--theme-muted)
+      fontSize: 11
+      fontWeight: 400
+      lineHeight: 16
+    position:
+      x: 14
+      y: 39
+    size:
+      width: 318
+      height: 40
+  - id: location-settings-button
+    src: materials/button.stml
+    attributes:
+      text: OPEN LOCATION SETTINGS
+      background: var(--theme-accent)
+      color: var(--theme-background)
+      radius: 9
+      fontSize: 9
+      letterSpacing: 0.4
+    position:
+      x: 14
+      y: 82
+    size:
+      width: 184
+      height: 34
+    visible: false
+  - id: retry-scan-button
+    src: materials/button.stml
+    attributes:
+      text: RETRY OVERHEAD SCAN
+      background: var(--theme-accent)
+      color: var(--theme-background)
+      radius: 9
+      fontSize: 9
+      letterSpacing: 0.3
+    position:
+      x: 14
+      y: 82
+    size:
+      width: 184
+      height: 34
+    visible: false
+  - id: search-instruction
+    src: materials/label.stml
+    attributes:
+      text: Enter a flight number or callsign.
+      color: var(--theme-muted)
+      fontSize: 10
+      fontWeight: 500
+      lineHeight: 16
+    position:
+      x: 14
+      y: 119
+    size:
+      width: 318
+      height: 25
+  - id: flight-field
+    src: materials/flight-field.stml
+    attributes:
+      text: e.g. DL1238 or DAL1238
+    position:
+      x: 14
+      y: 151
+    size:
+      width: 222
+      height: 46
+  - id: search-button
+    src: materials/button.stml
+    attributes:
+      text: SEARCH
+      background: var(--theme-accent)
+      color: var(--theme-background)
+      radius: 10
+      fontSize: 10
+      letterSpacing: 0.5
+    position:
+      x: 244
+      y: 151
+    size:
+      width: 88
+      height: 46
+  - id: search-feedback
+    src: materials/label.stml
+    attributes:
+      text: No matching flight was found.
+      color: var(--theme-danger)
+      fontSize: 10
+      fontWeight: 500
+      lineHeight: 15
+    position:
+      x: 14
+      y: 196
+    size:
+      width: 318
+      height: 26
+    visible: false
+- id: overhead-results
+  type: group
+  layer: base
+  position:
+    x: 22
+    y: 284
+  size:
+    width: 346
+    height: 760
+  visible: false
+  children:
+  - id: closest-title
+    src: materials/label.stml
+    attributes:
+      text: Closest aircraft
+      color: var(--theme-text)
+      fontSize: 19
+      fontWeight: 700
+      letterSpacing: -0.3
+      lineHeight: 26
+    position:
+      x: 0
+      y: 0
+    size:
+      width: 220
+      height: 28
+  - id: closest-caption
+    src: materials/label.stml
+    attributes:
+      text: Current position estimate - 6 aircraft scanned
+      color: var(--theme-muted)
+      fontSize: 10
+      fontWeight: 400
+      lineHeight: 16
+    position:
+      x: 0
+      y: 27
+    size:
+      width: 250
+      height: 24
+  - id: updated-badge
+    src: materials/panel.stml
+    attributes:
+      background: var(--theme-surface-raised)
+      borderColor: var(--theme-surface-raised)
+      radius: 6
+    position:
+      x: 236
+      y: 1
+    size:
+      width: 110
+      height: 25
+  - id: updated-label
+    src: materials/label.stml
+    attributes:
+      text: UPDATED 10:42 AM
+      color: var(--theme-muted)
+      fontSize: 8
+      fontWeight: 800
+      letterSpacing: 0.4
+      lineHeight: 20
+      align: center
+    position:
+      x: 239
+      y: 3
+    size:
+      width: 104
+      height: 24
+  - id: overhead-flight-card
+    src: materials/flight-card.stml
+    attributes:
+      flightStatus: AIRCRAFT NEAR YOU
+      photoLabel: AIRCRAFT PHOTO - PREVIEW
+      photoCredit: Photo credit shown when available
+      airlineName: Example Air
+      callsign: EX123
+      details: N123EX / Airbus A320 / Approx. built 2018
+      distance: 1.2 mi / NE
+      positionLabel: LAST POSITION REPORT
+      positionAge: 18 sec ago
+      estimateLabel: EXTRAPOLATED ESTIMATE
+      altitude: 35,000 ft
+      speed: 462 mph
+      track: 042 deg
+      routeLabel: CURRENT FLIGHT ROUTE
+      originCode: SLC
+      originPlace: Salt Lake City
+      destinationCode: PDX
+      destinationPlace: Portland
+      routeSource: Illustrative preview data only; live route source and confidence
+        appear when provided.
+    position:
+      x: 0
+      y: 55
+    size:
+      width: 346
+      height: 550
+  - id: route-unavailable
+    src: materials/panel.stml
+    attributes:
+      background: var(--theme-surface)
+      borderColor: var(--theme-border)
+      radius: 14
+    position:
+      x: 0
+      y: 55
+    size:
+      width: 346
+      height: 154
+    visible: false
+  - id: route-unavailable-title
+    src: materials/label.stml
+    attributes:
+      text: Route lookup unavailable
+      color: var(--theme-text)
+      fontSize: 16
+      fontWeight: 700
+      lineHeight: 24
+    position:
+      x: 14
+      y: 69
+    size:
+      width: 318
+      height: 28
+    visible: false
+  - id: route-unavailable-message
+    src: materials/label.stml
+    attributes:
+      text: The aircraft overhead was found, but current route information could not
+        be retrieved.
+      color: var(--theme-muted)
+      fontSize: 11
+      fontWeight: 400
+      lineHeight: 17
+    position:
+      x: 14
+      y: 101
+    size:
+      width: 318
+      height: 52
+    visible: false
+  - id: estimate-note
+    src: materials/panel.stml
+    attributes:
+      background: var(--theme-surface)
+      borderColor: var(--theme-border)
+      radius: 12
+    position:
+      x: 0
+      y: 620
+    size:
+      width: 346
+      height: 92
+  - id: estimate-note-title
+    src: materials/label.stml
+    attributes:
+      text: BEST CURRENT TRACK ESTIMATE
+      color: var(--theme-accent)
+      fontSize: 8
+      fontWeight: 800
+      letterSpacing: 1
+      lineHeight: 14
+    position:
+      x: 12
+      y: 628
+    size:
+      width: 318
+      height: 24
+  - id: estimate-note-copy
+    src: materials/label.stml
+    attributes:
+      text: Positions are estimated from report age, track, and speed. Routes are
+        informational, not official flight plans.
+      color: var(--theme-muted)
+      fontSize: 9
+      fontWeight: 400
+      lineHeight: 14
+    position:
+      x: 12
+      y: 651
+    size:
+      width: 318
+      height: 52
+- id: manual-results
+  type: group
+  layer: base
+  position:
+    x: 22
+    y: 530
+  size:
+    width: 346
+    height: 560
+  visible: false
+  children:
+  - id: manual-flight-card
+    src: materials/flight-card.stml
+    attributes:
+      flightStatus: RECENT FLIGHT
+      photoLabel: AIRCRAFT PHOTO - PREVIEW
+      photoCredit: Photo credit shown when available
+      airlineName: Example Air
+      callsign: EX123
+      details: Aircraft details shown when available
+      distance: Not available
+      distanceDisplay: none
+      positionLabel: FLIGHT POSITION
+      positionAge: Last known position
+      estimateLabel: LAST KNOWN
+      positionDisplay: none
+      metricsDisplay: none
+      routeLabel: MOST RECENT FLIGHT ROUTE
+      originCode: SLC
+      originPlace: Salt Lake City
+      destinationCode: PDX
+      destinationPlace: Portland
+      routeSource: Illustrative preview data only; actual route provenance appears
+        when provided.
+    position:
+      x: 0
+      y: 0
+    size:
+      width: 346
+      height: 550
+- id: overhead-attribution
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: Flight data (c) map.flights, adsb.fi; attribution required. Contains information
+      from Mictronics Aircraft Database, which is made available under the ODC Attribution
+      License (ODC-BY 1.0). Contains information from plane-alert-db (sdr-enthusiasts),
+      which is made available under the Open Database License (ODbL 1.0).
+    color: var(--theme-muted)
+    fontSize: 8
+    fontWeight: 400
+    lineHeight: 12
+  position:
+    x: 22
+    y: 1049
+  size:
+    width: 346
+    height: 92
+  visible: false
+- id: manual-attribution
+  src: materials/label.stml
+  layer: base
+  attributes:
+    text: Flight data (c) map.flights, adsb.fi; attribution required. Contains information
+      from Mictronics Aircraft Database, which is made available under the ODC Attribution
+      License (ODC-BY 1.0). Contains information from plane-alert-db (sdr-enthusiasts),
+      which is made available under the Open Database License (ODbL 1.0).
+    color: var(--theme-muted)
+    fontSize: 8
+    fontWeight: 400
+    lineHeight: 12
+  position:
+    x: 22
+    y: 1090
+  size:
+    width: 346
+    height: 92
+  visible: false
+preview-states:
+- id: default
+  name: Scanning nearby airspace
+- id: overhead-flight
+  name: Aircraft overhead
+  description: Show a current nearby aircraft with illustrative flight, route, and
+    position values.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    overhead-results:
+      visible: true
+    overhead-attribution:
+      visible: true
+- id: no-overhead
+  name: No aircraft overhead
+  description: No usable current aircraft is within the 3 NM selection range, so manual
+    flight search is available.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: No flight overhead
+    search-hint:
+      attributes:
+        text: No current usable position estimate is within 3 NM. Search by flight
+          number or callsign.
+- id: location-permission
+  name: Location permission needed
+  description: Location access is unavailable, so the screen offers settings and manual
+    flight search.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: Search for a flight
+    search-hint:
+      attributes:
+        text: Location access is needed to scan overhead. You can search manually
+          or enable location.
+    location-settings-button:
+      visible: true
+- id: scan-error
+  name: Nearby scan error
+  description: The nearby scan failed, with a retry option and manual search still
+    available.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: Search for a flight
+    search-hint:
+      attributes:
+        text: The overhead scan could not be completed. You can still search manually.
+    retry-scan-button:
+      visible: true
+- id: route-unavailable
+  name: Route unavailable
+  description: A nearby aircraft was found, but its route lookup failed or returned
+    no current route; manual search remains hidden.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    overhead-results:
+      visible: true
+    overhead-flight-card:
+      visible: false
+    route-unavailable:
+      visible: true
+    route-unavailable-title:
+      visible: true
+    route-unavailable-message:
+      visible: true
+    overhead-attribution:
+      visible: true
+- id: manual-searching
+  name: Searching a flight
+  description: Show manual lookup in progress while the nearby-first fallback remains
+    active.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: Search for a flight
+    search-hint:
+      attributes:
+        text: Searching for a current or recent match
+    search-button:
+      attributes:
+        text: SEARCHING
+- id: manual-result
+  name: Manual flight result
+  description: Show a recent-flight result beneath the search form. Values are illustrative
+    preview content, not a live lookup.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: Flight lookup
+    search-hint:
+      attributes:
+        text: Flight found; route and aircraft details are shown below.
+    flight-field:
+      attributes:
+        text: EX123
+    search-button:
+      attributes:
+        text: SEARCH AGAIN
+    manual-results:
+      visible: true
+    manual-attribution:
+      visible: true
+- id: manual-no-result
+  name: No manual flight match
+  description: No current or recent record matches the submitted flight number or
+    callsign.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: Search for a flight
+    search-feedback:
+      visible: true
+      attributes:
+        text: No current or recent flight was found for EX123. Check the number and
+          try again.
+- id: manual-search-error
+  name: Manual search error
+  description: The manual lookup could not reach its service or timed out.
+  placements:
+    scan-panel:
+      visible: false
+    scan-progress:
+      visible: false
+    scan-title:
+      visible: false
+    scan-message:
+      visible: false
+    flight-search:
+      visible: true
+    search-title:
+      attributes:
+        text: Search for a flight
+    search-feedback:
+      visible: true
+      attributes:
+        text: Could not look up that flight. Check your connection and try again.
