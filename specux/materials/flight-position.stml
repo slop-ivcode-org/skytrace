@@ -1,0 +1,29 @@
+---
+id: flight-position
+name: Flight position report
+description: Position report age and extrapolation status.
+type: surface
+preview-size:
+  width: 318
+  height: 36
+attributes:
+  positionLabel:
+    type: string
+    default: LAST POSITION REPORT
+    overridable: true
+  positionAge:
+    type: string
+    default: 18 sec ago
+    overridable: true
+  estimateLabel:
+    type: string
+    default: EXTRAPOLATED ESTIMATE
+    overridable: true
+---
+<div style="box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;height:100%;padding:0 9px;border-radius:8px;background:var(--theme-surface-raised);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <div>
+    <div style="color:var(--theme-muted);font-size:7px;font-weight:800;letter-spacing:0.5px;line-height:12px;">${attributes.positionLabel}</div>
+    <div style="color:var(--theme-text);font-size:11px;font-weight:700;line-height:15px;">${attributes.positionAge}</div>
+  </div>
+  <div style="color:var(--theme-accent);font-size:7px;font-weight:800;letter-spacing:0.3px;">${attributes.estimateLabel}</div>
+</div>

@@ -1,0 +1,27 @@
+---
+id: flight-metrics
+name: Flight metrics
+description: Altitude, ground speed, and track.
+type: surface
+preview-size:
+  width: 318
+  height: 52
+attributes:
+  altitude:
+    type: string
+    default: 35,000 ft
+    overridable: true
+  speed:
+    type: string
+    default: 462 mph
+    overridable: true
+  track:
+    type: string
+    default: 042 deg
+    overridable: true
+---
+<div style="box-sizing:border-box;display:flex;justify-content:space-between;width:100%;height:100%;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <div style="box-sizing:border-box;width:32%;padding:7px 8px;border-radius:8px;background:var(--theme-surface-raised);"><div style="color:var(--theme-muted);font-size:7px;font-weight:800;letter-spacing:0.4px;line-height:12px;">ALTITUDE</div><div style="color:var(--theme-text);font-size:11px;font-weight:700;line-height:17px;">${attributes.altitude}</div></div>
+  <div style="box-sizing:border-box;width:32%;padding:7px 8px;border-radius:8px;background:var(--theme-surface-raised);"><div style="color:var(--theme-muted);font-size:7px;font-weight:800;letter-spacing:0.2px;line-height:12px;">GROUND SPEED</div><div style="color:var(--theme-text);font-size:11px;font-weight:700;line-height:17px;">${attributes.speed}</div></div>
+  <div style="box-sizing:border-box;width:32%;padding:7px 8px;border-radius:8px;background:var(--theme-surface-raised);"><div style="color:var(--theme-muted);font-size:7px;font-weight:800;letter-spacing:0.4px;line-height:12px;">TRACK</div><div style="color:var(--theme-text);font-size:11px;font-weight:700;line-height:17px;">${attributes.track}</div></div>
+</div>

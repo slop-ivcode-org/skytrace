@@ -466,34 +466,90 @@ materials:
       width: 104
       height: 24
   - id: overhead-flight-card
-    src: materials/flight-card.stml
-    attributes:
-      flightStatus: AIRCRAFT NEAR YOU
-      photoLabel: AIRCRAFT PHOTO - PREVIEW
-      photoCredit: Photo credit shown when available
-      airlineName: Example Air
-      callsign: EX123
-      details: N123EX / Airbus A320 / Approx. built 2018
-      distance: 1.2 mi / NE
-      positionLabel: LAST POSITION REPORT
-      positionAge: 18 sec ago
-      estimateLabel: EXTRAPOLATED ESTIMATE
-      altitude: 35,000 ft
-      speed: 462 mph
-      track: 042 deg
-      routeLabel: CURRENT FLIGHT ROUTE
-      originCode: SLC
-      originPlace: Salt Lake City
-      destinationCode: PDX
-      destinationPlace: Portland
-      routeSource: Illustrative preview data only; live route source and confidence
-        appear when provided.
+    type: group
     position:
       x: 0
       y: 55
     size:
       width: 346
       height: 550
+    children:
+    - id: overhead-flight-card-shell
+      src: materials/panel.stml
+      attributes:
+        background: var(--theme-surface)
+        borderColor: var(--theme-border)
+        radius: 15
+      position:
+        x: 0
+        y: 0
+      size:
+        width: 346
+        height: 550
+    - id: overhead-flight-photo
+      src: materials/flight-photo.stml
+      attributes:
+        photoLabel: AIRCRAFT PHOTO - PREVIEW
+        photoCredit: Photo credit shown when available
+      position:
+        x: 14
+        y: 14
+      size:
+        width: 318
+        height: 127
+    - id: overhead-flight-identity
+      src: materials/flight-identity.stml
+      attributes:
+        flightStatus: AIRCRAFT NEAR YOU
+        airlineName: Example Air
+        callsign: EX123
+        details: N123EX / Airbus A320 / Approx. built 2018
+        distance: 1.2 mi / NE
+      position:
+        x: 14
+        y: 148
+      size:
+        width: 318
+        height: 83
+    - id: overhead-flight-position
+      src: materials/flight-position.stml
+      attributes:
+        positionLabel: LAST POSITION REPORT
+        positionAge: 18 sec ago
+        estimateLabel: EXTRAPOLATED ESTIMATE
+      position:
+        x: 14
+        y: 238
+      size:
+        width: 318
+        height: 36
+    - id: overhead-flight-metrics
+      src: materials/flight-metrics.stml
+      attributes:
+        altitude: 35,000 ft
+        speed: 462 mph
+        track: 042 deg
+      position:
+        x: 14
+        y: 282
+      size:
+        width: 318
+        height: 52
+    - id: overhead-flight-route
+      src: materials/flight-route.stml
+      attributes:
+        routeLabel: CURRENT FLIGHT ROUTE
+        originCode: SLC
+        originPlace: Salt Lake City
+        destinationCode: PDX
+        destinationPlace: Portland
+        routeSource: Illustrative preview data only; live route source and confidence appear when provided.
+      position:
+        x: 14
+        y: 343
+      size:
+        width: 318
+        height: 161
   - id: route-unavailable
     src: materials/panel.stml
     attributes:
@@ -592,34 +648,67 @@ materials:
   visible: false
   children:
   - id: manual-flight-card
-    src: materials/flight-card.stml
-    attributes:
-      flightStatus: RECENT FLIGHT
-      photoLabel: AIRCRAFT PHOTO - PREVIEW
-      photoCredit: Photo credit shown when available
-      airlineName: Example Air
-      callsign: EX123
-      details: Aircraft details shown when available
-      distance: Not available
-      distanceDisplay: none
-      positionLabel: FLIGHT POSITION
-      positionAge: Last known position
-      estimateLabel: LAST KNOWN
-      positionDisplay: none
-      metricsDisplay: none
-      routeLabel: MOST RECENT FLIGHT ROUTE
-      originCode: SLC
-      originPlace: Salt Lake City
-      destinationCode: PDX
-      destinationPlace: Portland
-      routeSource: Illustrative preview data only; actual route provenance appears
-        when provided.
+    type: group
     position:
       x: 0
       y: 0
     size:
       width: 346
       height: 550
+    children:
+    - id: manual-flight-card-shell
+      src: materials/panel.stml
+      attributes:
+        background: var(--theme-surface)
+        borderColor: var(--theme-border)
+        radius: 15
+      position:
+        x: 0
+        y: 0
+      size:
+        width: 346
+        height: 550
+    - id: manual-flight-photo
+      src: materials/flight-photo.stml
+      attributes:
+        photoLabel: AIRCRAFT PHOTO - PREVIEW
+        photoCredit: Photo credit shown when available
+      position:
+        x: 14
+        y: 14
+      size:
+        width: 318
+        height: 127
+    - id: manual-flight-identity
+      src: materials/flight-identity.stml
+      attributes:
+        flightStatus: RECENT FLIGHT
+        airlineName: Example Air
+        callsign: EX123
+        details: Aircraft details shown when available
+        distanceDisplay: none
+      position:
+        x: 14
+        y: 148
+      size:
+        width: 318
+        height: 83
+    - id: manual-flight-route
+      src: materials/flight-route.stml
+      attributes:
+        routeLabel: MOST RECENT FLIGHT ROUTE
+        originCode: SLC
+        originPlace: Salt Lake City
+        destinationCode: PDX
+        destinationPlace: Portland
+        routeSource: Illustrative preview data only; actual route provenance appears when provided.
+      position:
+        x: 14
+        y: 240
+      size:
+        width: 318
+        height: 161
+
 - id: overhead-attribution
   src: materials/label.stml
   layer: base
