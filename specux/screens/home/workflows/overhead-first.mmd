@@ -1,0 +1,30 @@
+---
+Shows the overhead-first journey and the manual-search fallback. The linked Screen spec defines expected states and result behavior.
+---
+flowchart TD
+  open["Open Skytrace"] --> scan["Scan nearby airspace"]
+  scan --> location{"Location available?"}
+  location -->|No| permission["Request location access or continue manually"]
+  permission --> manual["Search by flight number or callsign"]
+  location -->|Yes| nearby{"Usable aircraft within 3 NM?"}
+  nearby -->|No| noAircraft["Show no-aircraft fallback"]
+  noAircraft --> manual
+  nearby -->|Yes| route["Look up route for closest aircraft"]
+  route -->|Available| overhead["Show overhead flight"]
+  route -->|Unavailable| routeMissing["Explain route is unavailable"]
+  manual --> submit["Submit flight identifier"]
+  submit --> searching["Show lookup progress"]
+  searching --> result{"Resolver result?"}
+  result -->|Current or recent flight| found["Show flight details"]
+  result -->|No match| noMatch["Explain no flight was found"]
+  result -->|Service error| lookupError["Explain lookup error"]
+  click scan href "specux://screen/home/screen.yml?placement=scan-title"
+  click permission href "specux://screen/home/screen.yml?placement=search-title&state=location-permission"
+  click noAircraft href "specux://screen/home/screen.yml?placement=search-title&state=no-overhead"
+  click route href "specux://screen/home/screen.yml?placement=closest-title&state=overhead-flight"
+  click overhead href "specux://screen/home/screen.yml?placement=overhead-flight-card&state=overhead-flight"
+  click routeMissing href "specux://screen/home/screen.yml?placement=route-unavailable-title&state=route-unavailable"
+  click submit href "specux://screen/home/screen.yml?placement=flight-field&state=manual-searching"
+  click found href "specux://screen/home/screen.yml?placement=manual-flight-card&state=manual-result"
+  click noMatch href "specux://screen/home/screen.yml?placement=search-feedback&state=manual-no-result"
+  click lookupError href "specux://screen/home/screen.yml?placement=search-feedback&state=manual-search-error"

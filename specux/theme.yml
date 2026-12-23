@@ -1,0 +1,12 @@
+tokens:
+  background: "#07111C"
+  surface: "#0D1B2A"
+  surface-raised: "#102234"
+  border: "#1C3448"
+  text: "#F3F8FC"
+  muted: "#8FA6B9"
+  accent: "#55E0B4"
+  accent-dim: "#173F3A"
+  danger: "#FF968E"
+  badge-border: "#24534B"
+  badge-background: "#102C2A"

@@ -1,0 +1,35 @@
+---
+id: button
+name: Button visual
+description: Visual-only button treatment; interaction is documented by the Screen workflow and spec.
+type: button
+preview-size:
+  width: 180
+  height: 48
+attributes:
+  text:
+    type: string
+    default: Button
+    overridable: true
+  background:
+    type: string
+    default: "var(--theme-accent)"
+    overridable: true
+  color:
+    type: string
+    default: "var(--theme-background)"
+    overridable: true
+  radius:
+    type: number
+    default: 10
+    overridable: true
+  fontSize:
+    type: number
+    default: 10
+    overridable: true
+  letterSpacing:
+    type: number
+    default: 0.5
+    overridable: true
+---
+<div style="box-sizing:border-box;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:0 10px;border-radius:${attributes.radius}px;background:${attributes.background};color:${attributes.color};font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:${attributes.fontSize}px;font-weight:900;letter-spacing:${attributes.letterSpacing}px;text-align:center;">${attributes.text}</div>
